@@ -1,11 +1,13 @@
-// src/contexts/AuthContext.jsx (Naya code)
+import { createContext, useContext, useState, useEffect } from 'react';
+import axios from 'axios';
 
-import { createContext, useContext, useState } from 'react';
-
-// 1. Context waise hi banayein
 const AuthContext = createContext({});
 
-// 2. useAuth hook waise hi rakhein
+// API client
+const apiClient = axios.create({
+  baseURL: 'http://localhost:4000/api',
+});
+
 export const useAuth = () => {
   const context = useContext(AuthContext);
   if (!context) {
@@ -14,59 +16,108 @@ export const useAuth = () => {
   return context;
 };
 
-// 3. Provider ko "Mock" (fake) data ke saath set karein
 export const AuthProvider = ({ children }) => {
-  
-  // Hum fake data se shuru karenge taaki app login dikhe
-  const [user, setUser] = useState({ id: '123', email: 'test@example.com' });
-  const [profile, setProfile] = useState({ fullName: 'Test User', username: 'testuser' });
-  const [loading, setLoading] = useState(false); // Loading ko false kar dein
+  const [user, setUser] = useState(null);
+  const [profile, setProfile] = useState(null);
+  const [loading, setLoading] = useState(true); 
 
-  // Saare Supabase functions ko dummy functions se badal dein
-  
-  const signUp = async (email, password) => {
-    console.log('Mock signUp called with:', email);
-    // Fake user bana kar return kar dein
-    const fakeUser = { id: '456', email: email };
-    setUser(fakeUser);
-    setProfile({ fullName: 'New User', username: 'newuser' });
-    return { data: { user: fakeUser }, error: null };
+  useEffect(() => {
+    const loadUserOnMount = async () => {
+      const token = localStorage.getItem('token');
+      if (token) {
+        apiClient.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+        
+        try {
+          const res = await apiClient.get('/auth/me');
+          
+          setUser(res.data.user);
+          setProfile(res.data.user);
+
+        } catch (err) {
+          console.error('Token validation failed:', err.message);
+          localStorage.removeItem('token');
+          delete apiClient.defaults.headers.common['Authorization'];
+        }
+      }
+      setLoading(false);
+    };
+
+    loadUserOnMount();
+  }, []);
+
+  const signUp = async (email, password, username, fullName) => {
+    try {
+      const res = await apiClient.post('/auth/register', {
+        username,
+        fullName,
+        email,
+        password,
+      });
+
+      const { token, user: userData } = res.data;
+      localStorage.setItem('token', token);
+      apiClient.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+
+      setUser(userData);
+      setProfile(userData);
+
+      return { error: null }; // Success
+
+    } catch (err) {
+      const message = err.response?.data?.message || err.message;
+      return { error: { message } };
+    }
   };
 
   const signIn = async (email, password) => {
-    console.log('Mock signIn called with:', email);
-    // Fake login
-    const fakeUser = { id: '123', email: email };
-    setUser(fakeUser);
-    setProfile({ fullName: 'Test User', username: 'testuser' });
-    return { data: { user: fakeUser }, error: null };
+    try {
+      const res = await apiClient.post('/auth/login', {
+        email,
+        password,
+      });
+
+      const { token, user: userData } = res.data;
+      localStorage.setItem('token', token);
+      apiClient.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+      setUser(userData);
+      setProfile(userData);
+
+      return { error: null };
+
+    } catch (err) {
+      const message = err.response?.data?.message || err.message;
+      console.error('Sign in error:', message);
+      return { error: { message } };
+    }
   };
 
   const signOut = async () => {
     console.log('Mock signOut called');
-    // Fake logout
+    localStorage.removeItem('token');
     setUser(null);
     setProfile(null);
+    delete apiClient.defaults.headers.common['Authorization'];
     return { error: null };
   };
 
   const updateProfile = async (updates) => {
-    console.log('Mock updateProfile called with:', updates);
-    // Fake profile update
-    setProfile((prev) => ({ ...prev, ...updates }));
-    return { data: { ...profile, ...updates }, error: null };
+    console.log('TODO: updateProfile called with:', updates);
+    return { data: profile, error: null };
   };
 
-  // 4. Value object ko provide karein
   const value = {
     user,
     profile,
-    loading,
+    loading, 
     signUp,
     signIn,
     signOut,
     updateProfile,
   };
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {!loading && children}
+    </AuthContext.Provider>
+  );
 };

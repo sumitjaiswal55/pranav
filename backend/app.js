@@ -1,13 +1,12 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
-require('dotenv').config(); // .env file ko load karne ke liye
-
+require('dotenv').config(); 
 const app = express();
 
 // Middlewares
-app.use(cors()); // CORS ko enable karein
-app.use(express.json()); // Request se JSON data padhne ke liye
+app.use(cors());
+app.use(express.json()); 
 
 const URI = process.env.MONGO_URI;
 mongoose.connect(URI)
@@ -24,6 +23,9 @@ app.get('/', (req, res) => {
 
 const quoteRoutes = require('./routes/quoteRoute.js');
 app.use('/api/quotes', quoteRoutes);
+
+const authRoutes = require('./routes/authRoute.js');
+app.use('/api/auth', authRoutes);
 
 const PORT = process.env.PORT || 4000;
 app.listen(PORT, () => {
